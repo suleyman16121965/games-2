@@ -8,19 +8,20 @@ const server = createServer((req, res) => {
 
 const wss = new WebSocketServer({ server });
 
-// rooms: Map<roomId, Map<ws, { username, city, role }>>
+// rooms: Map<roomId, Map<ws, playerInfo>>
 const rooms = new Map();
 
-function getRoomPlayers(roomId) {
-  return rooms.get(roomId) || new Map();
-}
-
-function broadcastToRoom(roomId, data) {
-  const room = getRoomPlayers(roomId);
+function broadcastToRoom(roomId, data, excludeWs = null) {
+  const room = rooms.get(roomId);
+  if (!room) return;
   const msg = JSON.stringify(data);
   room.forEach((_, ws) => {
-    if (ws.readyState === 1) ws.send(msg);
+    if (ws !== excludeWs && ws.readyState === 1) ws.send(msg);
   });
+}
+
+function broadcastToAll(roomId, data) {
+  broadcastToRoom(roomId, data, null);
 }
 
 wss.on('connection', (ws) => {
@@ -42,21 +43,20 @@ wss.on('connection', (ws) => {
       if (!rooms.has(playerRoom)) rooms.set(playerRoom, new Map());
       rooms.get(playerRoom).set(ws, playerInfo);
 
-      // Broadcast updated player list to THIS room only
       const players = [];
       rooms.get(playerRoom).forEach((p) => players.push(p));
-      broadcastToRoom(playerRoom, { type: 'players', players });
+      broadcastToAll(playerRoom, { type: 'players', players });
 
-      // If both roles filled, send start
       const p1 = players.find(p => p.role === 'Player1');
       const p2 = players.find(p => p.role === 'Player2');
       if (p1 && p2) {
-        broadcastToRoom(playerRoom, {
+        broadcastToAll(playerRoom, {
           type: 'start',
           player1: p1.username,
           player2: p2.username,
         });
       }
+      return;
     }
 
     if (data.type === 'chat' && playerRoom) {
@@ -64,7 +64,13 @@ wss.on('connection', (ws) => {
         type: 'chat',
         username: playerInfo?.username || 'Guest',
         message: data.message,
-      });
+      }, ws);
+      return;
+    }
+
+    // Oyun olaylarını diğer oyuncuya ilet (zar, hamle, vs.)
+    if (playerRoom) {
+      broadcastToRoom(playerRoom, data, ws);
     }
   });
 
@@ -73,27 +79,13 @@ wss.on('connection', (ws) => {
       rooms.get(playerRoom).delete(ws);
       const players = [];
       rooms.get(playerRoom).forEach((p) => players.push(p));
-      broadcastToRoom(playerRoom, { type: 'players', players });
+      broadcastToAll(playerRoom, { type: 'players', players });
       if (rooms.get(playerRoom).size === 0) rooms.delete(playerRoom);
     }
   });
 });
 
 const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => console.log(`WS server on port ${PORT}`));
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+server.listen(PORT, () => console.log(`WS server on
 
 

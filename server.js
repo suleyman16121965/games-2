@@ -1,7 +1,7 @@
-const { WebSocketServer } = require('ws');
-const http = require('http');
+import { WebSocketServer } from 'ws';
+import { createServer } from 'http';
 
-const server = http.createServer((req, res) => {
+const server = createServer((req, res) => {
   res.writeHead(200);
   res.end('Sahraba Backgammon WS Server');
 });
@@ -81,3 +81,19 @@ wss.on('connection', (ws) => {
 
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => console.log(`WS server on port ${PORT}`));
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

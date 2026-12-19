@@ -1,129 +1,83 @@
-import http from "http";
-import { WebSocketServer } from "ws";
+const { WebSocketServer } = require('ws');
+const http = require('http');
 
-const server = http.createServer();
-const ws = new WebSocketServer({ server });
+const server = http.createServer((req, res) => {
+  res.writeHead(200);
+  res.end('Sahraba Backgammon WS Server');
+});
 
-let rooms = {};
-// rooms = {
-//   "roomId": [
-//     { ws, username, city, role }
-//   ]
-// }
+const wss = new WebSocketServer({ server });
 
-// --------------------------------------------------
-// BROADCAST
-// --------------------------------------------------
-function broadcast(room, data) {
-    if (!rooms[room]) return;
+// rooms: Map<roomId, Map<ws, { username, city, role }>>
+const rooms = new Map();
 
-    rooms[room].forEach(p => {
-        if (p.ws.readyState === 1) {
-            p.ws.send(JSON.stringify(data));
-        }
-    });
+function getRoomPlayers(roomId) {
+  return rooms.get(roomId) || new Map();
 }
 
-// --------------------------------------------------
-// CONNECTION
-// --------------------------------------------------
-ws.on("connection", (ws) => {
-    console.log("Client connected");
+function broadcastToRoom(roomId, data) {
+  const room = getRoomPlayers(roomId);
+  const msg = JSON.stringify(data);
+  room.forEach((_, ws) => {
+    if (ws.readyState === 1) ws.send(msg);
+  });
+}
 
-    ws.on("message", (msg) => {
-        const data = JSON.parse(msg);
+wss.on('connection', (ws) => {
+  let playerRoom = null;
+  let playerInfo = null;
 
-        // --------------------------------------------------
-        // PLAYER JOIN
-        // --------------------------------------------------
-        if (data.type === "join") {
-            const { room, username, city, role } = data;
+  ws.on('message', (raw) => {
+    let data;
+    try { data = JSON.parse(raw); } catch(e) { return; }
 
-            if (!rooms[room]) rooms[room] = [];
+    if (data.type === 'join') {
+      playerRoom = String(data.room || '1');
+      playerInfo = {
+        username: data.username || 'Guest',
+        city: data.city || 'Unknown',
+        role: data.role || 'Player1',
+      };
 
-            rooms[room].push({ ws, username, city, role });
-            ws.room = room;
+      if (!rooms.has(playerRoom)) rooms.set(playerRoom, new Map());
+      rooms.get(playerRoom).set(ws, playerInfo);
 
-            console.log(`Player joined room ${room}: ${username}`);
+      // Broadcast updated player list to THIS room only
+      const players = [];
+      rooms.get(playerRoom).forEach((p) => players.push(p));
+      broadcastToRoom(playerRoom, { type: 'players', players });
 
-            // Oyuncu listesi gönder
-            broadcast(room, {
-                type: "players",
-                players: rooms[room].map(p => ({
-                    username: p.username,
-                    city: p.city,
-                    role: p.role
-                }))
-            });
-
-            // --------------------------------------------------
-            // ⭐ START MESAJI — Waiting sorununu çözen kısım
-            // --------------------------------------------------
-            if (rooms[room].length === 2) {
-                const p1 = rooms[room][0];
-                const p2 = rooms[room][1];
-
-                broadcast(room, {
-                    type: "start",
-                    player1: p1.username,
-                    player2: p2.username
-                });
-
-                console.log(`START gönderildi → ${room}: ${p1.username} vs ${p2.username}`);
-            }
-        }
-
-        // --------------------------------------------------
-        // CHAT MESSAGE
-        // --------------------------------------------------
-        if (data.type === "chat") {
-            broadcast(ws.room, {
-                type: "chat",
-                username: data.username,
-                message: data.message
-            });
-        }
-
-        // --------------------------------------------------
-        // MOVE MESSAGE
-        // --------------------------------------------------
-        if (data.type === "move") {
-            broadcast(ws.room, data);
-        }
-
-        // --------------------------------------------------
-        // DICE MESSAGE
-        // --------------------------------------------------
-        if (data.type === "dice") {
-            broadcast(ws.room, data);
-        }
-    });
-
-    // --------------------------------------------------
-    // PLAYER DISCONNECT
-    // --------------------------------------------------
-    ws.on("close", () => {
-        if (!ws.room || !rooms[ws.room]) return;
-
-        rooms[ws.room] = rooms[ws.room].filter(p => p.ws !== ws);
-
-        broadcast(ws.room, {
-            type: "players",
-            players: rooms[ws.room].map(p => ({
-                username: p.username,
-                city: p.city,
-                role: p.role
-            }))
+      // If both roles filled, send start
+      const p1 = players.find(p => p.role === 'Player1');
+      const p2 = players.find(p => p.role === 'Player2');
+      if (p1 && p2) {
+        broadcastToRoom(playerRoom, {
+          type: 'start',
+          player1: p1.username,
+          player2: p2.username,
         });
+      }
+    }
 
-        console.log("Client disconnected");
-    });
+    if (data.type === 'chat' && playerRoom) {
+      broadcastToRoom(playerRoom, {
+        type: 'chat',
+        username: playerInfo?.username || 'Guest',
+        message: data.message,
+      });
+    }
+  });
+
+  ws.on('close', () => {
+    if (playerRoom && rooms.has(playerRoom)) {
+      rooms.get(playerRoom).delete(ws);
+      const players = [];
+      rooms.get(playerRoom).forEach((p) => players.push(p));
+      broadcastToRoom(playerRoom, { type: 'players', players });
+      if (rooms.get(playerRoom).size === 0) rooms.delete(playerRoom);
+    }
+  });
 });
 
-// --------------------------------------------------
-// SERVER LISTEN
-// --------------------------------------------------
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-    console.log("WebSocket server running on port " + PORT);
-});
+const PORT = process.env.PORT || 3001;
+server.listen(PORT, () => console.log(`WS server on port ${PORT}`));

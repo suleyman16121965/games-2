@@ -1,91 +1,53 @@
-import { WebSocketServer } from 'ws';
-import { createServer } from 'http';
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
 
-const server = createServer((req, res) => {
-  res.writeHead(200);
-  res.end('Sahraba Backgammon WS Server');
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: '*', methods: ['GET', 'POST'] }
 });
 
-const wss = new WebSocketServer({ server });
+const rooms = {};
 
-// rooms: Map<roomId, Map<ws, playerInfo>>
-const rooms = new Map();
+app.get('/', (req, res) => res.send('Sahraba Backgammon Socket Server running'));
 
-function broadcastToRoom(roomId, data, excludeWs = null) {
-  const room = rooms.get(roomId);
-  if (!room) return;
-  const msg = JSON.stringify(data);
-  room.forEach((_, ws) => {
-    if (ws !== excludeWs && ws.readyState === 1) ws.send(msg);
-  });
-}
+io.on('connection', (socket) => {
+  console.log('connected:', socket.id);
 
-function broadcastToAll(roomId, data) {
-  broadcastToRoom(roomId, data, null);
-}
-
-wss.on('connection', (ws) => {
-  let playerRoom = null;
-  let playerInfo = null;
-
-  ws.on('message', (raw) => {
-    let data;
-    try { data = JSON.parse(raw); } catch(e) { return; }
-
-    if (data.type === 'join') {
-      playerRoom = String(data.room || '1');
-      playerInfo = {
-        username: data.username || 'Guest',
-        city: data.city || 'Unknown',
-        role: data.role || 'Player1',
-      };
-
-      if (!rooms.has(playerRoom)) rooms.set(playerRoom, new Map());
-      rooms.get(playerRoom).set(ws, playerInfo);
-
-      const players = [];
-      rooms.get(playerRoom).forEach((p) => players.push(p));
-      broadcastToAll(playerRoom, { type: 'players', players });
-
-      const p1 = players.find(p => p.role === 'Player1');
-      const p2 = players.find(p => p.role === 'Player2');
-      if (p1 && p2) {
-        broadcastToAll(playerRoom, {
-          type: 'start',
-          player1: p1.username,
-          player2: p2.username,
-        });
-      }
-      return;
-    }
-
-    if (data.type === 'chat' && playerRoom) {
-      broadcastToRoom(playerRoom, {
-        type: 'chat',
-        username: playerInfo?.username || 'Guest',
-        message: data.message,
-      }, ws);
-      return;
-    }
-
-    // Oyun olaylarını diğer oyuncuya ilet (zar, hamle, vs.)
-    if (playerRoom) {
-      broadcastToRoom(playerRoom, data, ws);
-    }
+  socket.on('joinRoom', ({ room, role, username }) => {
+    socket.join(room);
+    if (!rooms[room]) rooms[room] = {};
+    rooms[room][role] = socket.id;
+    rooms[room][role + '_name'] = username;
+    console.log(username + ' (' + role + ') joined room ' + room);
+    io.to(room).emit('roomUpdate', {
+      room,
+      player1: rooms[room].player1_name || null,
+      player2: rooms[room].player2_name || null
+    });
   });
 
-  ws.on('close', () => {
-    if (playerRoom && rooms.has(playerRoom)) {
-      rooms.get(playerRoom).delete(ws);
-      const players = [];
-      rooms.get(playerRoom).forEach((p) => players.push(p));
-      broadcastToAll(playerRoom, { type: 'players', players });
-      if (rooms.get(playerRoom).size === 0) rooms.delete(playerRoom);
+  socket.on('move', ({ room, role, move }) => {
+    socket.to(room).emit('opponentMove', { role, move });
+  });
+
+  socket.on('roll', ({ room, role }) => {
+    socket.to(room).emit('opponentRoll', { role });
+  });
+
+  socket.on('chat', ({ room, username, message }) => {
+    io.to(room).emit('chatMessage', { username, message });
+  });
+
+  socket.on('disconnect', () => {
+    console.log('disconnected:', socket.id);
+    for (var r in rooms) {
+      if (rooms[r].player1 === socket.id) delete rooms[r].player1;
+      if (rooms[r].player2 === socket.id) delete rooms[r].player2;
     }
   });
 });
 
 const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => console.log(`WS server on
-
-
+server.listen(PORT, () => console.log('Socket server on port ' + PORT));

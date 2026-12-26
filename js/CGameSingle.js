@@ -82,12 +82,14 @@ CGameSingle.prototype.rollDice = function(){
         }
     }
     s_oGame._oInterface.setVisibleButDice(false);
+    try { window.parent.postMessage({ type:"roll", dice1:s_oGame._iDice1||0, dice2:s_oGame._iDice2||0, turnPlayer1:s_oGame._bTurnPlayer1 }, "*"); } catch(e) {}
 };
 
 CGameSingle.prototype.onClickedTriangle = function(aPossibleMove){
     playSound("click_cell",1,false);
 
     var iTriangleSource = this._oCurrentPiece.getTriangle();
+    try { window.parent.postMessage({ type:"move", from:iTriangleSource, to:aPossibleMove.iFocusTriangle, color:this._oCurrentPiece.getColor() }, "*"); } catch(e) {}
     var szBrokenRule = this._oRuleFilter.checkForbiddenMoveInList(aPossibleMove, iTriangleSource, this._aRuleToCheck);
 
     ///SWITCH RULE, IF HIT SOME RULE SHOW PLAYER MESSAGE AND RETURN, THEN CONTINUE TO MOVE

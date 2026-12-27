@@ -74,9 +74,11 @@ ws.onmessage = (event) => {
 ws.onerror = (err) => {
   log("ERROR: " + err);
 };
-
 ws.onclose = () => {
-  log("DISCONNECTED");
+  log("DISCONNECTED — 3 saniye sonra yeniden bağlanıyor...");
+  setTimeout(function() {
+    window.location.reload();
+  }, 3000);
 };
 </script>
 

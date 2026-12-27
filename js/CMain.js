@@ -237,7 +237,6 @@ try {
     szRole = urlParams.get("role") || "player1";
 } catch(e) {}
 s_oGame = new CGameMultiplayer(_oData, szRole);
-Commit et
         _iState = STATE_GAME;
     };
     

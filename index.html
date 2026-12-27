@@ -11,15 +11,6 @@
         const city = urlParams.get("city") || "Unknown";
     </script>
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const room = urlParams.get("room") || "default";
-        const username = urlParams.get("username") || "Unknown";
-        const city = urlParams.get("city") || "Unknown";
-
-        const gameRef = firebase.database().ref("rooms/" + room + "/game");
-        const playersRef = firebase.database().ref("rooms/" + room + "/players");
-    </script>
-
     <link rel="stylesheet" href="css/reset.css">
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/orientation_utils.css">

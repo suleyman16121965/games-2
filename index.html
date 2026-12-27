@@ -4,21 +4,12 @@
     <meta charset="UTF-8">
     <title>Backgammon Multiplayer</title>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
-
-    <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyB6gNfOC6uJWdjYiphX_QrWEE6_B736l7c",
-            authDomain: "sahrababackgammon.firebaseapp.com",
-            databaseURL: "https://sahrababackgammon-default-rtdb.europe-west1.firebasedatabase.app",
-            projectId: "sahrababackgammon",
-            storageBucket: "sahrababackgammon.appspot.com",
-            messagingSenderId: "664811098675",
-            appId: "1:664811098675:web:8f3df631a3ea686f7b4946"
-        };
-        firebase.initializeApp(firebaseConfig);
+   <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const room = urlParams.get("room") || "default";
+        const username = urlParams.get("username") || "Unknown";
+        const city = urlParams.get("city") || "Unknown";
+    </script>
 
         const urlParams = new URLSearchParams(window.location.search);
         const room = urlParams.get("room") || "default";

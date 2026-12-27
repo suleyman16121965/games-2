@@ -230,7 +230,14 @@ function CMain(oData){
         
         s_b2Players = true;
 
-        s_oGame = new CGameMulti(_oData);   						
+        s_oGame = new CGameMulti(_oData);   
+		var szRole = "player1";
+try {
+    var urlParams = new URLSearchParams(window.location.search);
+    szRole = urlParams.get("role") || "player1";
+} catch(e) {}
+s_oGame = new CGameMultiplayer(_oData, szRole);
+Commit et
         _iState = STATE_GAME;
     };
     

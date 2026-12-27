@@ -3,134 +3,171 @@
 <head>
   <meta charset="UTF-8">
   <title>SAHRABA Game Frame</title>
-
   <style>
     body { margin: 0; display: flex; height: 100vh; font-family: sans-serif; }
     #chatPanel {
-      width: 280px;
-      background: #f4f4f4;
-      border-right: 2px solid #ccc;
-      padding: 10px;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
+      width: 260px; background: #1a1a2e; border-right: 2px solid #D69E2E;
+      padding: 10px; box-sizing: border-box; display: flex; flex-direction: column;
     }
-    #playerInfo { white-space: pre-line; font-weight: bold; margin-bottom: 10px; }
+    #chatPanel h3 { color: #D69E2E; margin: 0 0 8px 0; }
+    #status { font-size: 11px; color: #aaa; margin-bottom: 6px; }
+    #playerInfo { white-space: pre-line; font-size: 12px; color: #ccc; margin-bottom: 8px; }
     #chatMessages {
-      flex: 1;
-      overflow-y: auto;
-      margin-bottom: 10px;
-      border: 1px solid #ddd;
-      padding: 5px;
-      background: #fff;
+      flex: 1; overflow-y: auto; margin-bottom: 8px;
+      border: 1px solid #333; padding: 5px; background: #0d0d1a;
+      color: #eee; font-size: 12px;
     }
-    #chatInput { width: 100%; box-sizing: border-box; margin-bottom: 5px; }
-    #gameFrame {
-      flex: 1;
-      border: none;
-      width: 100%;
-      height: 100%;
+    #chatInput {
+      width: 100%; box-sizing: border-box; margin-bottom: 5px;
+      background: #0d0d1a; color: #eee; border: 1px solid #D69E2E; padding: 4px;
     }
-    button { padding: 6px; background: #333; color: #fff; border: none; cursor: pointer; }
-    button:hover { background: #555; }
-    .exitBtn { margin-top:10px; background:#c00; }
+    #gameFrame { flex: 1; border: none; width: 100%; height: 100%; }
+    button {
+      width: 100%; padding: 6px; background: #D69E2E; color: #000;
+      border: none; cursor: pointer; margin-bottom: 4px; font-weight: bold;
+    }
+    button:hover { background: #f0b429; }
+    .exitBtn { background: #c00; color: #fff; margin-top: 6px; }
+    .exitBtn:hover { background: #e00; }
   </style>
+</head>
+<body>
+  <div id="chatPanel">
+    <h3>🎲 SAHRABA</h3>
+    <div id="status">Bağlanıyor...</div>
+    <div id="playerInfo"></div>
+    <div id="chatMessages"></div>
+    <input type="text" id="chatInput" placeholder="Mesaj yaz...">
+    <button onclick="sendChat()">Gönder</button>
+    <button class="exitBtn" onclick="exitGame()">Çıkış</button>
+  </div>
+  <iframe id="gameFrame" allow="autoplay"></iframe>
 
   <script>
-    // Read URL parameters
-    const urlParams = new URLSearchParams(window.location.search);
-    const username = urlParams.get("username") || "Unknown";
-    const city = urlParams.get("city") || "Unknown";
-    const role = urlParams.get("role") || "player1";
-    const room = urlParams.get("room") || "default";
+    var urlParams  = new URLSearchParams(window.location.search);
+    var username   = urlParams.get("username") || "Unknown";
+    var city       = urlParams.get("city")     || "Unknown";
+    var role       = urlParams.get("role")     || "player1";
+    var room       = urlParams.get("room")     || "default";
 
-    // Connect to WebSocket server
-    const ws = new WebSocket("wss://games-2-6le1.onrender.com");
-    socket.addEventListener("open", () => {
-      console.log("Connected to WebSocket server");
+    var socket = new WebSocket("wss://games-2-6le1.onrender.com");
 
-      socket.send(JSON.stringify({
-        type: "join",
-        room: room,
-        username: username,
-        city: city,
-        role: role
-      }));
+    socket.addEventListener("open", function() {
+      document.getElementById("status").innerText = "✅ Bağlandı";
+      console.log("[FRAME] Socket bağlandı");
+      socket.send(JSON.stringify({ type: "join", room: room, username: username, city: city, role: role }));
     });
 
-    socket.addEventListener("message", (event) => {
-      const data = JSON.parse(event.data);
+    socket.addEventListener("close", function() {
+      document.getElementById("status").innerText = "❌ Bağlantı kesildi";
+    });
 
-      // Player list update
+    socket.addEventListener("error", function(e) {
+      document.getElementById("status").innerText = "⚠️ Hata";
+      console.error("[FRAME] Socket hatası", e);
+    });
+
+    socket.addEventListener("message", function(event) {
+      var data;
+      try { data = JSON.parse(event.data); } catch(e) { return; }
+      console.log("[BRIDGE] mesaj:", data.type, data);
+
       if (data.type === "players") {
-        let list = `Room: ${room}\nPlayers:\n`;
-        data.players.forEach(p => {
-          list += `- ${p.username} (${p.city})\n`;
+        var list = "Oda: " + room + "\n";
+        data.players.forEach(function(p) {
+          list += "- " + p.username + " (" + p.city + ")\n";
         });
         document.getElementById("playerInfo").innerText = list;
       }
 
-      // Chat message
       if (data.type === "chat") {
-        addChatMessage(`${data.username}: ${data.message}`);
+        addChat(data.username + ": " + data.message);
+      }
+
+      // ✅ ZAR — rakipten geldi, iframe'e ilet
+      if (data.type === "roll") {
+        console.log("[BRIDGE] roll → iframe", data.dice1, data.dice2);
+        var f = document.getElementById("gameFrame");
+        if (f && f.contentWindow) {
+          f.contentWindow.postMessage({
+            type: "applyRoll",
+            dice1: data.dice1,
+            dice2: data.dice2,
+            turnPlayer1: data.turnPlayer1
+          }, "*");
+        }
+      }
+
+      // ✅ TAŞ — rakipten geldi, iframe'e ilet
+      if (data.type === "move") {
+        console.log("[BRIDGE] move → iframe", data.from, "→", data.to);
+        var f = document.getElementById("gameFrame");
+        if (f && f.contentWindow) {
+          f.contentWindow.postMessage({
+            type: "applyMove",
+            from: data.from,
+            to: data.to,
+            moveTriangle: data.moveTriangle,
+            color: data.color,
+            turnPlayer1: data.turnPlayer1
+          }, "*");
+        }
       }
     });
 
-    function addChatMessage(msg) {
-      const chatBox = document.getElementById("chatMessages");
-      const newMsg = document.createElement("div");
-      newMsg.innerText = msg;
-      chatBox.appendChild(newMsg);
-      chatBox.scrollTop = chatBox.scrollHeight;
+    // iframe → Socket köprüsü
+    window.addEventListener("message", function(e) {
+      if (!e.data || !e.data.type) return;
+      var d = e.data;
+      if (d.type === "roll") {
+        console.log("[BRIDGE] roll emit →", d.dice1, d.dice2);
+        socket.send(JSON.stringify({
+          type: "roll", room: room,
+          dice1: d.dice1, dice2: d.dice2, turnPlayer1: d.turnPlayer1
+        }));
+      }
+      if (d.type === "move") {
+        console.log("[BRIDGE] move emit →", d.from, "→", d.to);
+        socket.send(JSON.stringify({
+          type: "move", room: room,
+          from: d.from, to: d.to,
+          moveTriangle: d.moveTriangle,
+          color: d.color, turnPlayer1: d.turnPlayer1
+        }));
+      }
+    });
+
+    function addChat(msg) {
+      var box = document.getElementById("chatMessages");
+      var div = document.createElement("div");
+      div.innerText = msg;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
     }
 
     function sendChat() {
-      const input = document.getElementById("chatInput");
-      const msg = input.value.trim();
-      if (msg === "") return;
-
-      socket.send(JSON.stringify({
-        type: "chat",
-        room: room,
-        username: username,
-        message: msg
-      }));
-
+      var input = document.getElementById("chatInput");
+      var msg = input.value.trim();
+      if (!msg) return;
+      socket.send(JSON.stringify({ type: "chat", room: room, username: username, message: msg }));
       input.value = "";
     }
 
     function exitGame() {
-      document.getElementById("gameFrame").src = "https://sahraba.com/games/";
       socket.close();
+      window.location.href = "https://sahraba.com/games";
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      let player1 = "Waiting";
-      let player2 = "Waiting";
-
-      if (role === "player1") player1 = username;
-      if (role === "player2") player2 = username;
-
+    window.addEventListener("DOMContentLoaded", function() {
+      var p1 = (role === "player1") ? username : "Waiting";
+      var p2 = (role === "player2") ? username : "Waiting";
       document.getElementById("gameFrame").src =
-        "https://sahraba.com/backgammon/index.html" +
-        "?player1=" + encodeURIComponent(player1) +
-        "&player2=" + encodeURIComponent(player2) +
-        "&room=" + encodeURIComponent(room);
+        "https://suleyman16121965.github.io/games-2/index.html" +
+        "?player1=" + encodeURIComponent(p1) +
+        "&player2=" + encodeURIComponent(p2) +
+        "&room=" + encodeURIComponent(room) +
+        "&role=" + encodeURIComponent(role);
     });
   </script>
-
-</head>
-
-<body>
-  <div id="chatPanel">
-    <h3>Chat</h3>
-    <div id="playerInfo"></div>
-    <div id="chatMessages"></div>
-    <input type="text" id="chatInput" placeholder="Type a message...">
-    <button onclick="sendChat()">Send</button>
-    <button class="exitBtn" onclick="exitGame()">Exit Game</button>
-  </div>
-
-  <iframe id="gameFrame"></iframe>
 </body>
 </html>

@@ -13,7 +13,15 @@ app.get('/', (req, res) => res.send('Sahraba Backgammon Socket Server running'))
 
 io.on('connection', (socket) => {
   console.log('connected:', socket.id);
+ socket.on('roll', function(data) {
+    socket.to(data.room).emit('opponentRoll', data);
+    console.log('roll iletildi → oda: ' + data.room + ' rol: ' + data.role);
+  });
 
+  socket.on('move', function(data) {
+    socket.to(data.room).emit('opponentMove', data);
+    console.log('move iletildi → oda: ' + data.room + ' rol: ' + data.role);
+  });
   socket.on('joinRoom', ({ room, role, username }) => {
     socket.join(room);
     if (!rooms[room]) rooms[room] = {};

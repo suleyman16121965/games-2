@@ -13,15 +13,7 @@ app.get('/', (req, res) => res.send('Sahraba Backgammon Socket Server running'))
 
 io.on('connection', (socket) => {
   console.log('connected:', socket.id);
- socket.on('roll', function(data) {
-    socket.to(data.room).emit('opponentRoll', data);
-    console.log('roll iletildi → oda: ' + data.room + ' rol: ' + data.role);
-  });
 
-  socket.on('move', function(data) {
-    socket.to(data.room).emit('opponentMove', data);
-    console.log('move iletildi → oda: ' + data.room + ' rol: ' + data.role);
-  });
   socket.on('joinRoom', ({ room, role, username }) => {
     socket.join(room);
     if (!rooms[room]) rooms[room] = {};
@@ -35,12 +27,14 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('move', ({ room, role, move }) => {
-    socket.to(room).emit('opponentMove', { role, move });
+  socket.on('roll', function(data) {
+    socket.to(data.room).emit('opponentRoll', data);
+    console.log('[ROLL] oda:' + data.room + ' rol:' + data.role + ' zar:' + JSON.stringify(data.dice));
   });
 
-  socket.on('roll', ({ room, role }) => {
-    socket.to(room).emit('opponentRoll', { role });
+  socket.on('move', function(data) {
+    socket.to(data.room).emit('opponentMove', data);
+    console.log('[MOVE] oda:' + data.room + ' rol:' + data.role);
   });
 
   socket.on('chat', ({ room, username, message }) => {

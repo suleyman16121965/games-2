@@ -41,24 +41,24 @@ CGameMultiplayer.prototype.changeTurn = function () {
     CGameSingle.prototype.changeTurn.call(this);
     this._updateInputLock();
 };
-
 CGameMultiplayer.prototype.rollDice = function () {
     if (!this._bMyTurn) {
         console.log("[MP] rollDice blocked - not my turn");
         return;
     }
     CGameSingle.prototype.rollDice.call(this);
-    try {
+    var self = this;
+    setTimeout(function() {
+        var d1 = s_oGame._iDice1 || self._iDice1 || 1;
+        var d2 = s_oGame._iDice2 || self._iDice2 || 1;
         window.parent.postMessage({
             type: "roll",
-            dice1: s_oGame._iDice1 || 0,
-            dice2: s_oGame._iDice2 || 0,
+            dice1: d1,
+            dice2: d2,
             turnPlayer1: s_oGame._bTurnPlayer1
         }, "*");
-        console.log("[MP] roll sent", s_oGame._iDice1, s_oGame._iDice2);
-    } catch (e) {}
-};
-
+        console.log("[MP] roll sent", d1, d2);
+    }, 100);
 CGameMultiplayer.prototype.onClickedTriangle = function (aPossibleMove) {
     if (!this._bMyTurn) {
         console.log("[MP] move blocked - not my turn");

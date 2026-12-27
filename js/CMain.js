@@ -228,9 +228,7 @@ function CMain(oData){
     
     this.gotoGameMulti = function(){
         
-        s_b2Players = true;
-
-        s_oGame = new CGameMulti(_oData);   
+        s_b2Players = true; 
 		var szRole = "player1";
 try {
     var urlParams = new URLSearchParams(window.location.search);
